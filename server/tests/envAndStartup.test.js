@@ -1,4 +1,7 @@
+import { spawn } from 'node:child_process';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -6,7 +9,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { validateEnv } from '../src/config/env.js';
 import { getPlansConfig } from '../src/config/plans.js';
-import { startServer } from '../src/server.js';
+import { isDirectEntryExecution, startServer } from '../src/server.js';
 import { buildTestHarness, makeTestRawEnv, startMemoryReplSet } from './helpers/testFixtures.js';
 
 describe('Environment Guards, Non-Blocking Startup, Health 503/200 & Graceful Shutdown', () => {
@@ -350,4 +353,199 @@ describe('Environment Guards, Non-Blocking Startup, Health 503/200 & Graceful Sh
       await rs.stop();
     }
   });
+
+  it('registers SIGTERM and SIGINT during normal default startup before accepting HTTP traffic', async () => {
+    const sigTermBefore = process.listenerCount('SIGTERM');
+    const sigIntBefore = process.listenerCount('SIGINT');
+    let termCountWhenListening = null;
+    let intCountWhenListening = null;
+
+    const origListen = http.Server.prototype.listen;
+    const listenSpy = vi.spyOn(http.Server.prototype, 'listen').mockImplementation(function (...args) {
+      termCountWhenListening = process.listenerCount('SIGTERM');
+      intCountWhenListening = process.listenerCount('SIGINT');
+      return origListen.apply(this, args);
+    });
+
+    const unreachableUri = 'mongodb://127.0.0.1:29999/pixlume_unreachable_sig';
+    let runtime = null;
+    try {
+      runtime = await startServer({
+        rawEnv: makeTestRawEnv({
+          MONGODB_URI: unreachableUri,
+          PORT: '0',
+        }),
+        dbOptions: { baseDelayMs: 50, serverSelectionTimeoutMS: 100 },
+        logger: { log: () => {}, warn: () => {}, error: () => {} },
+      });
+
+      expect(termCountWhenListening).toBe(sigTermBefore + 1);
+      expect(intCountWhenListening).toBe(sigIntBefore + 1);
+      const serverFileUrl = new URL('../src/server.js', import.meta.url);
+      expect(isDirectEntryExecution(fileURLToPath(serverFileUrl), serverFileUrl.href)).toBe(true);
+    } finally {
+      listenSpy.mockRestore();
+      await runtime?.shutdown?.('CLEANUP');
+      runtime?.cleanupSignals?.();
+    }
+  });
+
+  it('emits all 5 lifecycle events and completes cleanly even if watchdog fires during a stalled recovery sweep', async () => {
+    const rs = await startMemoryReplSet({ connect: false });
+    const logs = [];
+    const testLogger = {
+      log: (msg) => logs.push(msg),
+      warn: (msg) => logs.push(msg),
+      error: (msg) => logs.push(msg),
+    };
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {});
+    let runtime = null;
+
+    try {
+      runtime = await startServer({
+        rawEnv: makeTestRawEnv({
+          MONGODB_URI: rs.getUri(),
+          PORT: '0',
+        }),
+        registerSignals: true,
+        httpCloseTimeoutMs: 300,
+        shutdownTimeoutMs: 70,
+        logger: testLogger,
+        appFactory: ({ env }) => {
+          const inner = createApp({ env });
+          return {
+            ...inner,
+            recoveryWorker: {
+              ...inner.recoveryWorker,
+              stop: () => new Promise(() => {}),
+            },
+          };
+        },
+      });
+
+      const { port } = runtime.server.address();
+      await vi.waitFor(async () => {
+        const h = await request(`http://127.0.0.1:${port}`).get('/api/v1/health');
+        expect(h.status).toBe(200);
+      });
+
+      process.emit('SIGTERM');
+
+      await vi.waitFor(
+        () => {
+          expect(exitSpy).toHaveBeenCalled();
+        },
+        { timeout: 6000 }
+      );
+      expect([0, 1]).toContain(exitSpy.mock.calls[0][0]);
+
+      const events = logs
+        .filter((l) => typeof l === 'string' && l.startsWith('{'))
+        .map((l) => JSON.parse(l));
+      expect(events.map((e) => e.event)).toEqual([
+        'shutdown_signal_received',
+        'shutdown_http_closed',
+        'shutdown_worker_stopped',
+        'shutdown_db_disconnected',
+        'shutdown_completed',
+      ]);
+      expect(events[4]).toMatchObject({ signal: 'SIGTERM', message: 'Shutdown completed' });
+    } finally {
+      runtime?.cleanupSignals?.();
+      exitSpy.mockRestore();
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
+      await rs.stop();
+    }
+  }, 15000);
+
+  it('flushes all 5 structured lifecycle logs to non-TTY piped stdout before process.exit(0) on SIGTERM', async () => {
+    const rs = await startMemoryReplSet({ connect: false });
+    const serverModuleUrl = new URL('../src/server.js', import.meta.url).href;
+    const serverRootDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+    const childRawEnv = makeTestRawEnv({ MONGODB_URI: rs.getUri(), PORT: '0' });
+
+    const childScript = `
+      import { startServer } from ${JSON.stringify(serverModuleUrl)};
+      const rawEnv = JSON.parse(process.env.TEST_RAW_ENV);
+      const runtime = await startServer({ rawEnv });
+      const { port } = runtime.server.address();
+      process.send({ type: 'listening', port, isTTY: Boolean(process.stdout.isTTY) });
+      process.on('message', (msg) => {
+        if (msg?.type === 'trigger_sigterm') {
+          process.emit('SIGTERM');
+        }
+      });
+    `;
+
+    try {
+      const child = spawn(
+        process.execPath,
+        ['--input-type=module', '--eval', childScript],
+        {
+          cwd: serverRootDir,
+          env: { ...process.env, TEST_RAW_ENV: JSON.stringify(childRawEnv) },
+          stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        }
+      );
+
+      let stdoutText = '';
+      let stderrText = '';
+      child.stdout.on('data', (chunk) => {
+        stdoutText += chunk.toString('utf8');
+      });
+      child.stderr.on('data', (chunk) => {
+        stderrText += chunk.toString('utf8');
+      });
+
+      const bootInfo = await new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('exit', (code) => {
+          reject(new Error(`Child exited early (${code}): ${stderrText || stdoutText}`));
+        });
+        child.on('message', (msg) => {
+          if (msg?.type === 'listening') {
+            child.removeAllListeners('exit');
+            resolve(msg);
+          }
+        });
+      });
+
+      expect(bootInfo.isTTY).toBe(false);
+
+      await vi.waitFor(async () => {
+        const res = await request(`http://127.0.0.1:${bootInfo.port}`).get('/api/v1/health');
+        expect(res.status).toBe(200);
+      });
+
+      const exitCodePromise = new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('exit', (code) => resolve(code));
+      });
+
+      child.send({ type: 'trigger_sigterm' });
+
+      const exitCode = await exitCodePromise;
+      expect(exitCode).toBe(0);
+      expect(stderrText).not.toContain('UnhandledPromiseRejection');
+
+      const jsonEvents = stdoutText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('{'))
+        .map((line) => JSON.parse(line));
+
+      expect(jsonEvents.map((e) => e.event)).toEqual([
+        'shutdown_signal_received',
+        'shutdown_http_closed',
+        'shutdown_worker_stopped',
+        'shutdown_db_disconnected',
+        'shutdown_completed',
+      ]);
+      expect(jsonEvents[4]).toMatchObject({ signal: 'SIGTERM', timedOut: false });
+    } finally {
+      await rs.stop();
+    }
+  }, 15000);
 });

@@ -77,6 +77,8 @@ npm --prefix server run build
 npm --prefix server run test
 ```
 
+> **Render Deployment Start Command (PID 1 / Graceful `SIGTERM`):** Configure Render's Start Command directly as `node server/src/server.js` (when Root Directory is repo root) or `node src/server.js` (when Root Directory is `server`). Avoid wrapping startup with `npm start` or `npm --prefix server run start` on Linux containers, because `/bin/sh` + `npm` (`run-script`) can fail to propagate `SIGTERM` cleanly or sever stdio pipes before async shutdown logs flush.
+
 > **Note:** Phase 1 prepares `package.json` manifests and workspace scripts only; dependencies are installed when entering implementation phases.
 
 ---
