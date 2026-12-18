@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3E4039" />
+      <stop offset="100%" stop-color="#1E1F1B" />
+    </linearGradient>
+  </defs>
+  <!-- Transparent Studio Headphones PNG Cutout Simulation -->
+  <path d="M235 320 C235 195 308 115 400 115 C492 115 565 195 565 320" fill="none" stroke="url(#bandGrad)" stroke-width="34" stroke-linecap="round" />
+  <path d="M285 156 C322 126 360 115 400 115 C440 115 478 126 515 156" fill="none" stroke="#D5FF40" stroke-width="6" stroke-linecap="round" opacity="0.85" />
+  <!-- Left Cup -->
+  <rect x="192" y="290" width="76" height="150" rx="34" fill="#2A2B26" stroke="#5E605A" stroke-width="3" />
+  <rect x="252" y="308" width="26" height="114" rx="12" fill="#161714" stroke="#3F413A" stroke-width="2" />
+  <!-- Right Cup -->
+  <rect x="532" y="290" width="76" height="150" rx="34" fill="#2A2B26" stroke="#5E605A" stroke-width="3" />
+  <rect x="522" y="308" width="26" height="114" rx="12" fill="#161714" stroke="#3F413A" stroke-width="2" />
+  <circle cx="230" cy="365" r="14" fill="#D5FF40" opacity="0.85" />
+  <circle cx="570" cy="365" r="14" fill="#D5FF40" opacity="0.85" />
+</svg>

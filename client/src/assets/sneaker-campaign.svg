@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="sneakerBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22241F" />
+      <stop offset="100%" stop-color="#11120F" />
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="48%" r="55%">
+      <stop offset="0%" stop-color="#D5FF40" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#0F0F0F" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sneakerBg)" />
+  <rect width="800" height="500" fill="url(#spot)" />
+  <ellipse cx="410" cy="382" rx="235" ry="22" fill="#070706" opacity="0.7" />
+  <!-- Stylized Running Sneaker -->
+  <path d="M180 342 L610 342 C628 342 636 324 624 312 L496 258 L416 172 C406 160 388 164 380 178 L342 228 L215 248 C184 252 164 282 168 318 Z" fill="#2F322B" stroke="#5A5D52" stroke-width="3" />
+  <path d="M172 325 L625 325 C634 342 622 364 595 366 L195 366 C172 366 162 344 172 325 Z" fill="#EAECE3" />
+  <path d="M335 280 L452 248 L478 278 L352 308 Z" fill="#D5FF40" />
+  <line x1="365" y1="205" x2="412" y2="225" stroke="#C0C2B8" stroke-width="4" stroke-linecap="round" />
+  <line x1="348" y1="224" x2="396" y2="244" stroke="#C0C2B8" stroke-width="4" stroke-linecap="round" />
+</svg>

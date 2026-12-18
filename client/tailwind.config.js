@@ -1,0 +1,101 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,jsx}'],
+  theme: {
+    extend: {
+      colors: {
+        // Brand & Accent Tokens ("Pixlume — Precision Dark Studio", Dark-Only MVP)
+        'neon-lime': '#D5FF40',
+        'almost-black': '#0F0F0F',
+        charcoal: '#1A1A1A',
+        'dark-surface': '#202020',
+        'muted-grey': '#C0C2B8',
+        'pure-white': '#FFFFFF',
+
+        // Semantic Material Surface & Action Tokens
+        primary: '#D5FF40',
+        'on-primary': '#0F0F0F',
+        'primary-container': '#293500',
+        'on-primary-container': '#DCFF66',
+        secondary: '#C0C2B8',
+        'on-secondary': '#0F0F0F',
+
+        surface: '#0F0F0F',
+        'on-surface': '#FFFFFF',
+        'surface-container-low': '#141414',
+        'surface-container': '#1A1A1A',
+        'surface-container-high': '#202020',
+        'surface-container-highest': '#2A2B26',
+        'on-surface-variant': '#C0C2B8',
+
+        outline: '#5E605A',
+        'outline-variant': '#282924',
+
+        error: '#FF5449',
+        'on-error': '#0F0F0F',
+        'error-container': '#410002',
+        'on-error-container': '#FFDAD6',
+        success: '#96B800',
+        'on-success': '#0F0F0F',
+      },
+      fontFamily: {
+        sans: ['Poppins', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['Source Code Pro', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-md': ['44px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        section: '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+        sidebar: '260px',
+      },
+      borderRadius: {
+        sm: '6px',
+        DEFAULT: '8px',
+        md: '12px',
+        lg: '16px',
+        xl: '20px',
+        full: '9999px',
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionTimingFunction: {
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+      maxWidth: {
+        marketing: '1440px',
+      },
+    },
+  },
+  plugins: [],
+};

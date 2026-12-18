@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="watchBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#20221D" />
+      <stop offset="100%" stop-color="#10110F" />
+    </linearGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6A6D61" />
+      <stop offset="50%" stop-color="#2D2F29" />
+      <stop offset="100%" stop-color="#4A4C43" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#watchBg)" />
+  <rect x="342" y="45" width="116" height="510" rx="20" fill="#242620" stroke="#3F4239" stroke-width="2" />
+  <rect x="530" y="274" width="26" height="52" rx="6" fill="#5A5C52" />
+  <circle cx="400" cy="300" r="148" fill="url(#bezel)" stroke="#7E8274" stroke-width="4" />
+  <circle cx="400" cy="300" r="120" fill="#111210" stroke="#363831" stroke-width="2" />
+  <line x1="400" y1="196" x2="400" y2="214" stroke="#D5FF40" stroke-width="4" stroke-linecap="round" />
+  <line x1="504" y1="300" x2="486" y2="300" stroke="#C0C2B8" stroke-width="3" stroke-linecap="round" />
+  <line x1="400" y1="404" x2="400" y2="386" stroke="#C0C2B8" stroke-width="3" stroke-linecap="round" />
+  <line x1="296" y1="300" x2="314" y2="300" stroke="#C0C2B8" stroke-width="3" stroke-linecap="round" />
+  <line x1="400" y1="300" x2="400" y2="225" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+  <line x1="400" y1="300" x2="462" y2="328" stroke="#D5FF40" stroke-width="3" stroke-linecap="round" />
+  <circle cx="400" cy="300" r="8" fill="#D5FF40" />
+</svg>

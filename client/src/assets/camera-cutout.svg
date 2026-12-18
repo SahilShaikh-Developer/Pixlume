@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bodyMetalCut" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#45473F" />
+      <stop offset="45%" stop-color="#22231F" />
+      <stop offset="100%" stop-color="#131411" />
+    </linearGradient>
+    <radialGradient id="lensGlassCut" cx="38%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="#D5FF40" stop-opacity="0.58" />
+      <stop offset="35%" stop-color="#343D2E" />
+      <stop offset="75%" stop-color="#151715" />
+      <stop offset="100%" stop-color="#080808" />
+    </radialGradient>
+  </defs>
+  <!-- Transparent Cutout Subject Only -->
+  <rect x="200" y="195" width="400" height="255" rx="26" fill="url(#bodyMetalCut)" stroke="#62655A" stroke-width="3" />
+  <rect x="305" y="148" width="160" height="58" rx="14" fill="#31332C" stroke="#62655A" stroke-width="2" />
+  <rect x="235" y="176" width="52" height="20" rx="6" fill="#D5FF40" />
+  <rect x="520" y="178" width="44" height="18" rx="6" fill="#3D3F37" />
+  <rect x="525" y="220" width="52" height="24" rx="6" fill="#181915" stroke="#4F5249" />
+  <circle cx="385" cy="322" r="106" fill="#141512" stroke="#75786C" stroke-width="5" />
+  <circle cx="385" cy="322" r="88" fill="#21231E" stroke="#494B43" stroke-width="3" />
+  <circle cx="385" cy="322" r="68" fill="url(#lensGlassCut)" stroke="#75786C" stroke-width="2" />
+  <circle cx="385" cy="322" r="34" fill="#0B0C0A" stroke="#36392F" stroke-width="2" />
+  <circle cx="358" cy="296" r="11" fill="#D5FF40" opacity="0.65" />
+  <circle cx="410" cy="348" r="6" fill="#FFFFFF" opacity="0.4" />
+  <rect x="216" y="224" width="48" height="206" rx="12" fill="#181915" stroke="#3A3C34" />
+</svg>

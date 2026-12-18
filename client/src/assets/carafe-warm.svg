@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="warmStudio" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#362F28" />
+      <stop offset="60%" stop-color="#221E1A" />
+      <stop offset="100%" stop-color="#141210" />
+    </linearGradient>
+    <linearGradient id="amberGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E2A45B" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#8B5624" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#3B2310" stop-opacity="0.92" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#warmStudio)" />
+  <rect x="0" y="450" width="800" height="150" fill="#181512" />
+  <ellipse cx="400" cy="462" rx="135" ry="18" fill="#0A0908" opacity="0.7" />
+  <!-- Editorial Warm Glass Carafe -->
+  <path d="M350 135 L450 135 L436 225 C478 265 496 320 492 435 C490 452 475 462 455 462 L345 462 C325 462 310 452 308 435 C304 320 322 265 364 225 Z" fill="url(#amberGlass)" stroke="#EAB875" stroke-width="3" />
+  <rect x="342" y="126" width="116" height="18" rx="8" fill="#D5FF40" opacity="0.28" stroke="#EAB875" stroke-width="2" />
+  <path d="M348 292 C345 340 344 395 352 426" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.32" />
+</svg>

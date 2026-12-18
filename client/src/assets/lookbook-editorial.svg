@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="lookbookBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D2F29" />
+      <stop offset="100%" stop-color="#161714" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#lookbookBg)" />
+  <rect x="64" y="64" width="672" height="472" rx="18" fill="none" stroke="#42443C" stroke-width="2" />
+  <circle cx="400" cy="230" r="84" fill="#D4B89E" />
+  <path d="M250 536 C258 408 320 356 400 356 C480 356 542 408 550 536 Z" fill="#32352C" stroke="#6E7264" stroke-width="2" />
+  <rect x="330" y="138" width="140" height="36" rx="18" fill="#1C1D19" />
+  <circle cx="525" cy="145" r="28" fill="#D5FF40" opacity="0.22" />
+  <text x="96" y="114" fill="#C0C2B8" font-family="sans-serif" font-size="18" font-weight="600" letter-spacing="4">EDITORIAL // AUTUMN</text>
+</svg>

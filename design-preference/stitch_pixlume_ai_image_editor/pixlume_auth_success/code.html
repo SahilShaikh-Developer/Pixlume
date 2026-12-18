@@ -1,0 +1,195 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome — Pixlume</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#D5FF40',
+        'almost-black': '#0F0F0F',
+        'charcoal': '#1A1A1A',
+        'dark-surface': '#202020',
+        'muted-grey': '#C0C2B8',
+        'pure-white': '#FFFFFF',
+        'primary': '#D5FF40',
+        'on-primary': '#0F0F0F',
+        'primary-container': '#293500',
+        'on-primary-container': '#DCFF66',
+        'secondary': '#C0C2B8',
+        'on-secondary': '#0F0F0F',
+        'surface': '#0F0F0F',
+        'on-surface': '#FFFFFF',
+        'surface-container-low': '#141414',
+        'surface-container': '#1A1A1A',
+        'surface-container-high': '#202020',
+        'surface-container-highest': '#2A2B26',
+        'on-surface-variant': '#C0C2B8',
+        'outline': '#5E605A',
+        'outline-variant': '#282924',
+        'error': '#FF5449',
+        'on-error': '#0F0F0F',
+        'error-container': '#410002',
+        'on-error-container': '#FFDAD6',
+        'success': '#96B800',
+        'on-success': '#0F0F0F',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Poppins"', 'sans-serif'],
+        'body': ['"Poppins"', 'sans-serif'],
+        'label': ['"Poppins"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'display-md': ['44px', { lineHeight: '52px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Navigation -->
+  <header class="w-full px-page-margin-mobile md:px-gutter-xl pt-gutter-lg flex items-center justify-end">
+    <a href="../landing/LandingPage.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-2 py-1">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+      <span data-design-text-token="label-md">Back to Home</span>
+    </a>
+  </header>
+
+  <!-- Centered Success Card -->
+  <main class="flex-1 flex items-center justify-center px-page-margin-mobile md:px-gutter-xl py-gutter-xl">
+    <section class="w-full max-w-[420px]">
+      <div class="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col items-center text-center gap-gutter-lg">
+        <!-- Brand Header -->
+        <a href="../landing/LandingPage.html" class="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <span class="w-9 h-9 rounded bg-primary flex items-center justify-center text-on-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 4H14C17.3137 4 20 6.68629 20 10C20 13.3137 17.3137 16 14 16H9V20H4V4Z" fill="currentColor"></path>
+              <circle cx="14" cy="10" r="2.5" fill="#D5FF40"></circle>
+            </svg>
+          </span>
+          <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Pixlume</span>
+        </a>
+
+        <!-- Success Icon & Heading -->
+        <div class="flex flex-col items-center gap-gutter-md">
+          <div class="w-14 h-14 rounded-full bg-primary/10 border border-primary/40 flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;">check_circle</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 class="font-headline text-headline-lg-mobile md:text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+              Welcome to Pixlume, Maya
+            </h1>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+              Your creative workspace is ready for smarter image editing.
+            </p>
+          </div>
+        </div>
+
+        <!-- Verified Account Summary -->
+        <div class="w-full rounded-lg bg-surface-container-high border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm text-left">
+          <div class="flex items-center gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB2H2_2MhnvmCh1PpYobrRgfE3cAlnXznj2H6GWV1Cy1rKhHqcY7CgrEYllTPgW60QkjOfYZhUiucyM2k0AcC1zrQh3GasPCQyHF7VTCykP0nHdMtLzoqTBzsAozsP2gx5gUKd5zLtHxvgkzdWXF0BcX31cSHVaTzVOsuFIhRJq2IvGAfzA7brfAepXWjqDFe_Y0cF9Dw0O0XGPazu4Jfisvi7393Rs3vYzCXK9lWSbmjtsOg" alt="Maya Lin" class="w-10 h-10 rounded-full object-cover border border-primary/40 shrink-0">
+            <div class="min-w-0 flex-1">
+              <p class="font-title text-title-sm text-on-surface truncate" data-design-text-token="title-sm">Maya Lin</p>
+              <p class="font-body text-body-sm text-on-surface-variant truncate" data-design-text-token="body-sm">maya@pixlume.ai</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/40 text-primary font-mono text-mono-sm whitespace-nowrap shrink-0" data-design-text-token="mono-sm">Signed In</span>
+          </div>
+          <div class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between font-mono text-mono-sm text-on-surface-variant">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+              Google OAuth
+            </span>
+            <span class="text-on-surface">Studio Ready</span>
+          </div>
+        </div>
+
+        <!-- Primary Action -->
+        <div class="w-full flex flex-col items-center gap-gutter-sm">
+          <a href="../dashboard/Dashboard.html" class="w-full inline-flex items-center justify-center gap-gutter-sm py-3.5 px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Go to Dashboard</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="../auth/Auth.html" class="font-label text-label-md text-on-surface-variant hover:text-primary transition-colors duration-state-change py-1">
+            Switch account
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+
+</body></html>
