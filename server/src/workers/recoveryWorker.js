@@ -51,7 +51,7 @@ export function createRecoveryWorker({
             op.failureMessage || `Recovered interrupted operation (${op.status}) cleanly.`,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!claimed) {
@@ -186,7 +186,7 @@ export function createRecoveryWorker({
           $set: { leaseOwner: workerOwner, leaseExpiresAt: leaseUntil },
           $inc: { attemptCount: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!op) break;
@@ -234,7 +234,7 @@ export function createRecoveryWorker({
           },
           $inc: { attemptCount: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!eventDoc) break;

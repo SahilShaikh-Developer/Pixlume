@@ -114,10 +114,8 @@ export async function syncSubscriptionAndCredits(userId, env, existingSession = 
     const now = new Date();
     const freeCredits = env.FREE_PLAN_MONTHLY_CREDITS;
 
-    const [activeSub, usageCredit] = await Promise.all([
-      Subscription.findOne({ userId, status: 'active' }).session(session),
-      UsageCredit.findOne({ userId }).session(session),
-    ]);
+    const activeSub = await Subscription.findOne({ userId, status: 'active' }).session(session);
+    const usageCredit = await UsageCredit.findOne({ userId }).session(session);
 
     if (!usageCredit) {
       throw new AppError(404, 'CREDIT_WALLET_NOT_FOUND', 'Credit wallet not found.');
@@ -270,7 +268,7 @@ export async function deductCreditsForOperation(
         lifetimeCreditsUsed: cost,
       },
     },
-    { new: true, session }
+    { returnDocument: 'after', session }
   );
 
   if (!updatedWallet) {
@@ -339,7 +337,7 @@ export async function refundCreditsOnFailure(
           lifetimeCreditsUsed: -cost,
         },
       },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
 
     if (wallet && (wallet.usedCreditsThisPeriod < 0 || wallet.lifetimeCreditsUsed < 0)) {
