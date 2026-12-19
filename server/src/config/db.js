@@ -106,7 +106,7 @@ export function initDBConnectionWithRetry({
       }
       await tryConnect(epoch);
     },
-    stop: async () => {
+    stop: async ({ timeoutMs = 3000 } = {}) => {
       stopped = true;
       if (retryTimer) {
         clearTimeout(retryTimer);
@@ -116,9 +116,28 @@ export function initDBConnectionWithRetry({
       mongoose.connection.off('reconnected', handleReconnected);
       mongoose.connection.off('disconnected', handleDisconnected);
       mongoose.connection.off('error', handleError);
-      if (mongoose.connection.readyState !== 0) {
-        await mongoose.disconnect();
+      if (mongoose.connection.readyState === 0) {
+        return { timedOut: false, readyState: 0 };
       }
+
+      let disconnectTimer = null;
+      let timedOut = false;
+      try {
+        await Promise.race([
+          mongoose.disconnect(),
+          new Promise((resolve) => {
+            disconnectTimer = setTimeout(() => {
+              timedOut = true;
+              resolve();
+            }, timeoutMs);
+            disconnectTimer.unref?.();
+          }),
+        ]);
+      } finally {
+        if (disconnectTimer) clearTimeout(disconnectTimer);
+      }
+
+      return { timedOut, readyState: mongoose.connection.readyState };
     },
   };
 }

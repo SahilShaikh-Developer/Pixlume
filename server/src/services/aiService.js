@@ -48,7 +48,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
               leaseExpiresAt: null,
             },
           },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
 
         if (!completedOp) {
@@ -91,7 +91,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
         const wallet = await UsageCredit.findOneAndUpdate(
           { userId },
           { $inc: { totalBgRemovalsCount: 1, totalEditsCount: 1 } },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
 
         remainingCredits = wallet?.availableCredits ?? 0;
@@ -133,7 +133,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
           failureMessage: message.slice(0, 500),
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!claimedForRefund) {
@@ -324,7 +324,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
             leaseExpiresAt: new Date(Date.now() + env.OPERATION_LEASE_TTL_MS),
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!movedToProvider) {
         throw new AppError(409, 'OPERATION_LEASE_LOST', 'Operation lease expired prior to provider call.');
@@ -344,7 +344,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
             leaseExpiresAt: new Date(Date.now() + env.OPERATION_LEASE_TTL_MS),
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!movedToCompleted) {
         throw new AppError(409, 'OPERATION_LEASE_LOST', 'Operation lease expired during provider processing.');
@@ -368,7 +368,7 @@ export function createAiService({ env, cloudinaryService, clearBackdropService }
       const movedToPersisted = await ProcessingOperation.findOneAndUpdate(
         { _id: op._id, leaseOwner: requestLeaseOwner, status: 'provider_completed' },
         { $set: { status: 'cloudinary_persisted' } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!movedToPersisted) {
         const latest = await ProcessingOperation.findById(op._id);

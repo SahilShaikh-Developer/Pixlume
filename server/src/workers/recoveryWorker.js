@@ -24,6 +24,7 @@ export function createRecoveryWorker({
   let timer = null;
   let running = false;
   let sweeping = false;
+  let activeSweepPromise = null;
   const workerOwner = `recovery-worker-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
 
   async function settleOperationRefund(op, reasonCode) {
@@ -50,7 +51,7 @@ export function createRecoveryWorker({
             op.failureMessage || `Recovered interrupted operation (${op.status}) cleanly.`,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!claimed) {
@@ -185,7 +186,7 @@ export function createRecoveryWorker({
           $set: { leaseOwner: workerOwner, leaseExpiresAt: leaseUntil },
           $inc: { attemptCount: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!op) break;
@@ -233,7 +234,7 @@ export function createRecoveryWorker({
           },
           $inc: { attemptCount: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!eventDoc) break;
@@ -264,19 +265,23 @@ export function createRecoveryWorker({
 
   async function sweepOnce(now = new Date()) {
     if (sweeping || !isDatabaseConnected()) {
-      return { operations: [], webhooks: [] };
+      return activeSweepPromise || { operations: [], webhooks: [] };
     }
     sweeping = true;
-    try {
-      const operations = await sweepStaleOperations(now);
-      const webhooks = await sweepPendingWebhooks(now);
-      return { operations, webhooks };
-    } catch (err) {
-      logger.error?.('[recoveryWorker] sweep error:', err?.message || err);
-      return { operations: [], webhooks: [] };
-    } finally {
-      sweeping = false;
-    }
+    activeSweepPromise = (async () => {
+      try {
+        const operations = await sweepStaleOperations(now);
+        const webhooks = await sweepPendingWebhooks(now);
+        return { operations, webhooks };
+      } catch (err) {
+        logger.error?.('[recoveryWorker] sweep error:', err?.message || err);
+        return { operations: [], webhooks: [] };
+      } finally {
+        sweeping = false;
+        activeSweepPromise = null;
+      }
+    })();
+    return activeSweepPromise;
   }
 
   function start() {
@@ -294,12 +299,14 @@ export function createRecoveryWorker({
       clearInterval(timer);
       timer = null;
     }
+    return activeSweepPromise || Promise.resolve();
   }
 
   return {
     start,
     stop,
     isRunning: () => running,
+    isSweeping: () => sweeping,
     sweepOnce,
   };
 }

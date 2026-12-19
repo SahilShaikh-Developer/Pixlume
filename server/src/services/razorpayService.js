@@ -156,10 +156,8 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
 
         if (payment.creditsGranted > 0) {
           await payment.save({ session });
-          const [sub, wallet] = await Promise.all([
-            Subscription.findById(payment.subscriptionId).session(session),
-            UsageCredit.findOne({ userId: payment.userId }).session(session),
-          ]);
+          const sub = await Subscription.findById(payment.subscriptionId).session(session);
+          const wallet = await UsageCredit.findOne({ userId: payment.userId }).session(session);
           result = { payment, subscription: sub, credits: wallet, alreadyFulfilled: true };
           return;
         }
@@ -209,7 +207,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
               periodEnd,
             },
           },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
 
         // Step 6: Create immutable CreditTransaction ledger entry
@@ -426,7 +424,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
             },
             $inc: { attemptCount: 1 },
           },
-          { new: true }
+          { returnDocument: 'after' }
         );
         if (reclaimed) {
           await processWebhookEventRecord(reclaimed);
