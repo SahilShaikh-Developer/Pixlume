@@ -221,9 +221,12 @@ describe('Phase 6 WCAG 2.1 AA Accessibility, Touch Targets & Visual Parity', () 
         },
       ],
     });
-    vi.spyOn(billingService, 'getCurrentSubscription').mockResolvedValue({
-      planCode: 'free',
-      status: 'active',
+    vi.spyOn(billingService, 'getCurrentBillingState').mockResolvedValue({
+      subscription: {
+        planCode: 'free',
+        status: 'active',
+      },
+      checkout: null,
     });
     vi.spyOn(billingService, 'getCreditBalance').mockResolvedValue({
       availableCredits: 5,
@@ -239,6 +242,7 @@ describe('Phase 6 WCAG 2.1 AA Accessibility, Touch Targets & Visual Parity', () 
           amountPaise: 19900,
           currency: 'INR',
           status: 'captured',
+          environmentMode: 'test',
           receiptNumber: 'RCPT-001',
         },
       ],

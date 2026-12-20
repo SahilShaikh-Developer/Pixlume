@@ -10,8 +10,8 @@ export function buildBillingController({ env, razorpayService }) {
 
     async getCurrentSubscription(req, res, next) {
       try {
-        const subscription = await razorpayService.getCurrentSubscription(req.user.id);
-        return sendSuccess(res, { data: { subscription } });
+        const data = await razorpayService.getCurrentSubscription(req.user.id);
+        return sendSuccess(res, { data });
       } catch (err) {
         return next(err);
       }

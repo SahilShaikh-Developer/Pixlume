@@ -1,7 +1,30 @@
+export function isProdTestModeActive(env) {
+  return (
+    env.APP_ENV === 'production' &&
+    Boolean(env.RAZORPAY_PROD_TEST_MODE_ENABLED) &&
+    !env.COMMERCIAL_PRICING_APPROVED &&
+    !env.PRO_CHECKOUT_ENABLED &&
+    typeof env.RAZORPAY_KEY_ID === 'string' &&
+    env.RAZORPAY_KEY_ID.startsWith('rzp_test_')
+  );
+}
+
+export function isUserInProdTestAllowlist(userId, env) {
+  if (!userId || !isProdTestModeActive(env)) return false;
+  const allowlist = Array.isArray(env.razorpayProdTestAllowlistUserIds)
+    ? env.razorpayProdTestAllowlistUserIds
+    : [];
+  const normalized = userId.toString().trim().toLowerCase();
+  return allowlist.includes(normalized);
+}
+
 export function getPlansConfig(env) {
   const isCheckoutAllowed =
     Boolean(env.PRO_CHECKOUT_ENABLED) &&
-    (env.APP_ENV !== 'production' || Boolean(env.COMMERCIAL_PRICING_APPROVED));
+    (env.APP_ENV !== 'production' ||
+      (Boolean(env.COMMERCIAL_PRICING_APPROVED) &&
+        !env.RAZORPAY_PROD_TEST_MODE_ENABLED &&
+        !String(env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_')));
   const hideUnapprovedProdPricing = env.APP_ENV === 'production' && !env.COMMERCIAL_PRICING_APPROVED;
 
   return {

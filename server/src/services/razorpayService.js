@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
 import mongoose from 'mongoose';
-import { getPlansConfig } from '../config/plans.js';
+import { getPlansConfig, isProdTestModeActive, isUserInProdTestAllowlist } from '../config/plans.js';
 import { CreditTransaction } from '../models/CreditTransaction.js';
 import { Payment } from '../models/Payment.js';
 import { Subscription } from '../models/Subscription.js';
@@ -27,6 +27,50 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
     return crypto.createHmac('sha256', secret).update(payload).digest('hex');
   }
 
+  function getCheckoutAccessForUser(userId) {
+    if (isProdTestModeActive(env)) {
+      if (isUserInProdTestAllowlist(userId, env)) {
+        return {
+          enabled: true,
+          isProductionTestMode: true,
+          mode: 'test',
+          proPricePaise: env.PRO_PLAN_PRICE_PAISE,
+          proPriceLabel: `₹${Math.round(env.PRO_PLAN_PRICE_PAISE / 100)}`,
+          currency: env.PRO_PLAN_CURRENCY,
+        };
+      }
+      return {
+        enabled: false,
+        isProductionTestMode: false,
+        mode: null,
+        proPricePaise: null,
+        proPriceLabel: null,
+        currency: env.PRO_PLAN_CURRENCY,
+      };
+    }
+
+    const cfg = getPlansConfig(env);
+    if (env.APP_ENV === 'production') {
+      return {
+        enabled: Boolean(cfg.checkoutEnabled),
+        isProductionTestMode: false,
+        mode: cfg.checkoutEnabled ? 'live' : null,
+        proPricePaise: cfg.pro.pricePaise,
+        proPriceLabel: cfg.pro.priceLabel,
+        currency: env.PRO_PLAN_CURRENCY,
+      };
+    }
+
+    return {
+      enabled: Boolean(cfg.checkoutEnabled),
+      isProductionTestMode: false,
+      mode: env.RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'live' : 'test',
+      proPricePaise: cfg.pro.pricePaise,
+      proPriceLabel: cfg.pro.priceLabel,
+      currency: env.PRO_PLAN_CURRENCY,
+    };
+  }
+
   function getPlansPublicCatalog() {
     const cfg = getPlansConfig(env);
     return {
@@ -38,36 +82,102 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
   async function getCurrentSubscription(userId) {
     const { subscription } = await syncSubscriptionAndCredits(userId, env);
     return {
-      id: subscription._id.toString(),
-      planCode: subscription.planCode,
-      status: subscription.status,
-      currentPeriodStart: subscription.currentPeriodStart,
-      currentPeriodEnd: subscription.currentPeriodEnd,
-      manualRenewalOnly: true,
+      subscription: {
+        id: subscription._id.toString(),
+        planCode: subscription.planCode,
+        status: subscription.status,
+        currentPeriodStart: subscription.currentPeriodStart,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+        paymentMode: subscription.paymentMode || null,
+        manualRenewalOnly: true,
+      },
+      checkout: getCheckoutAccessForUser(userId),
     };
   }
 
   async function createProOrder(userDoc) {
-    const cfg = getPlansConfig(env);
-    if (!cfg.checkoutEnabled || !client) {
-      throw new AppError(
-        503,
-        'PAYMENTS_UNAVAILABLE',
-        'Pro checkout is currently unavailable pending commercial pricing & live key activation.'
-      );
+    const prodTestActive = isProdTestModeActive(env);
+    if (env.APP_ENV === 'production') {
+      if (env.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+        if (!prodTestActive || !client || !env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+          throw new AppError(
+            503,
+            'PAYMENTS_UNAVAILABLE',
+            'Production test checkout is currently unavailable or misconfigured.'
+          );
+        }
+        if (!isUserInProdTestAllowlist(userDoc._id, env)) {
+          throw new AppError(
+            403,
+            'PROD_TEST_MODE_FORBIDDEN',
+            'Production test-mode checkout is restricted to allowlisted accounts.'
+          );
+        }
+      } else {
+        if (env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+          throw new AppError(
+            503,
+            'PAYMENTS_UNAVAILABLE',
+            'Razorpay Test Mode keys cannot activate production checkout.'
+          );
+        }
+        const cfg = getPlansConfig(env);
+        if (!cfg.checkoutEnabled || !client) {
+          throw new AppError(
+            503,
+            'PAYMENTS_UNAVAILABLE',
+            'Pro checkout is currently unavailable pending commercial pricing & live key activation.'
+          );
+        }
+      }
+    } else {
+      const cfg = getPlansConfig(env);
+      if (!cfg.checkoutEnabled || !client) {
+        throw new AppError(
+          503,
+          'PAYMENTS_UNAVAILABLE',
+          'Pro checkout is currently unavailable pending commercial pricing & live key activation.'
+        );
+      }
     }
 
     const { subscription } = await syncSubscriptionAndCredits(userDoc._id, env);
-    if (
-      subscription.planCode === 'pro' &&
-      subscription.status === 'active' &&
-      subscription.currentPeriodEnd &&
-      subscription.currentPeriodEnd.getTime() > Date.now()
-    ) {
-      throw new AppError(409, 'ALREADY_SUBSCRIBED', 'User already has an active 30-day Pro pass.');
+    if (subscription.planCode === 'pro' && subscription.status === 'active') {
+      if (env.APP_ENV === 'production' && !prodTestActive) {
+        let isTestPro = subscription.paymentMode === 'test';
+        if (!isTestPro && subscription.paymentMode === null && subscription.lastPaymentId) {
+          const lastPay = await Payment.findById(subscription.lastPaymentId)
+            .select('environmentMode isProductionTestTransaction')
+            .lean();
+          isTestPro = Boolean(
+            lastPay &&
+              (lastPay.environmentMode === 'test' || lastPay.isProductionTestTransaction)
+          );
+        }
+        if (isTestPro) {
+          throw new AppError(
+            409,
+            'ACTIVE_TEST_SUBSCRIPTION',
+            'Active production test-mode Pro subscription must be cleaned up before purchasing a live Pro pass.'
+          );
+        }
+      }
+      if (
+        subscription.currentPeriodEnd &&
+        subscription.currentPeriodEnd.getTime() > Date.now()
+      ) {
+        throw new AppError(409, 'ALREADY_SUBSCRIBED', 'User already has an active 30-day Pro pass.');
+      }
     }
 
-    const receiptNumber = `PIX-${Date.now().toString(36).toUpperCase()}-${Math.random()
+    const isProdTestMode = prodTestActive;
+    const envMode = isProdTestMode
+      ? 'test'
+      : env.RAZORPAY_KEY_ID.startsWith('rzp_live_')
+        ? 'live'
+        : 'test';
+
+    const receiptNumber = `PIX-${isProdTestMode ? 'TEST-' : ''}${Date.now().toString(36).toUpperCase()}-${Math.random()
       .toString(36)
       .slice(2, 6)
       .toUpperCase()}`;
@@ -81,13 +191,14 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         notes: {
           userId: userDoc._id.toString(),
           planCode: 'pro',
+          environmentMode: envMode,
+          productionTestMode: String(isProdTestMode),
         },
       });
     } catch {
       throw new AppError(502, 'RAZORPAY_ORDER_FAILED', 'Unable to initialize Razorpay order.');
     }
 
-    const envMode = env.RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'live' : 'test';
     const payment = await Payment.create({
       userId: userDoc._id,
       planCode: 'pro',
@@ -96,6 +207,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
       currency: env.PRO_PLAN_CURRENCY,
       provider: 'razorpay',
       environmentMode: envMode,
+      isProductionTestTransaction: isProdTestMode,
       razorpayOrderId: order.id,
       status: 'created',
       receiptNumber,
@@ -107,6 +219,8 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
       amountPaise: payment.amountPaise,
       currency: payment.currency,
       razorpayKeyId: env.RAZORPAY_KEY_ID,
+      environmentMode: envMode,
+      isProductionTestMode: isProdTestMode,
       prefill: {
         name: userDoc.displayName,
         email: userDoc.email,
@@ -130,6 +244,8 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
     userIdFilter = null,
     clientVerified = false,
     webhookVerified = false,
+    expectedAmountPaise = null,
+    expectedCurrency = null,
   }) {
     const session = await mongoose.startSession();
     let result;
@@ -146,6 +262,70 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         const payment = await Payment.findOne(query).session(session);
         if (!payment) {
           throw new AppError(404, 'PAYMENT_ORDER_NOT_FOUND', 'Payment order not found.');
+        }
+
+        if (env.APP_ENV === 'production') {
+          if (env.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+            if (!isProdTestModeActive(env)) {
+              throw new AppError(
+                503,
+                'PAYMENTS_UNAVAILABLE',
+                'Production test-mode configuration is invalid or disabled.'
+              );
+            }
+            if (payment.environmentMode !== 'test' || !payment.isProductionTestTransaction) {
+              throw new AppError(
+                403,
+                'PAYMENT_MODE_MISMATCH',
+                'Only stored production test-mode orders may be fulfilled while production test mode is enabled.'
+              );
+            }
+            if (!isUserInProdTestAllowlist(payment.userId, env)) {
+              throw new AppError(
+                403,
+                'PROD_TEST_MODE_FORBIDDEN',
+                'Account is not allowlisted for production test-mode payments.'
+              );
+            }
+            if (
+              payment.amountPaise !== env.PRO_PLAN_PRICE_PAISE ||
+              payment.currency !== env.PRO_PLAN_CURRENCY
+            ) {
+              throw new AppError(
+                400,
+                'PAYMENT_AMOUNT_MISMATCH',
+                'Stored test order amount or currency does not match configured test Pro price.'
+              );
+            }
+          } else if (payment.environmentMode !== 'live' || payment.isProductionTestTransaction) {
+            throw new AppError(
+              403,
+              'PAYMENT_MODE_MISMATCH',
+              'Test-mode orders cannot be fulfilled in production live mode.'
+            );
+          }
+        }
+
+        if (
+          expectedAmountPaise !== null &&
+          expectedAmountPaise !== undefined &&
+          Number(expectedAmountPaise) !== payment.amountPaise
+        ) {
+          throw new AppError(
+            400,
+            'PAYMENT_AMOUNT_MISMATCH',
+            'Payment amount does not match stored order amount.'
+          );
+        }
+        if (
+          expectedCurrency &&
+          String(expectedCurrency).toUpperCase() !== payment.currency
+        ) {
+          throw new AppError(
+            400,
+            'PAYMENT_AMOUNT_MISMATCH',
+            'Payment currency does not match stored order currency.'
+          );
         }
 
         if (clientVerified) payment.clientSignatureVerified = true;
@@ -165,7 +345,35 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         const periodStart = now;
         const periodEnd = addDays(now, payment.grantedPeriodDays || 30);
 
-        // Step 2: Expire existing active Free subscription FIRST (preserving partial active unique index)
+        // Step 2: Refuse live fulfillment if an active production test Pro subscription remains uncleaned
+        if (env.APP_ENV === 'production' && !env.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+          const currentActive = await Subscription.findOne({
+            userId: payment.userId,
+            status: 'active',
+          }).session(session);
+          if (currentActive && currentActive.planCode === 'pro') {
+            let isTestPro = currentActive.paymentMode === 'test';
+            if (!isTestPro && currentActive.paymentMode === null && currentActive.lastPaymentId) {
+              const lastPay = await Payment.findById(currentActive.lastPaymentId)
+                .select('environmentMode isProductionTestTransaction')
+                .session(session)
+                .lean();
+              isTestPro = Boolean(
+                lastPay &&
+                  (lastPay.environmentMode === 'test' || lastPay.isProductionTestTransaction)
+              );
+            }
+            if (isTestPro) {
+              throw new AppError(
+                409,
+                'ACTIVE_TEST_SUBSCRIPTION',
+                'Active production test-mode Pro subscription must be cleaned up before fulfilling a live Pro pass.'
+              );
+            }
+          }
+        }
+
+        // Step 3: Expire existing active Free subscription FIRST (preserving partial active unique index)
         await Subscription.updateMany(
           { userId: payment.userId, status: 'active' },
           { $set: { status: 'expired', currentPeriodEnd: now } },
@@ -182,6 +390,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
               currentPeriodStart: periodStart,
               currentPeriodEnd: periodEnd,
               lastPaymentId: payment._id,
+              paymentMode: payment.environmentMode,
             },
           ],
           { session }
@@ -211,6 +420,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         );
 
         // Step 6: Create immutable CreditTransaction ledger entry
+        const isTestTx = payment.environmentMode === 'test';
         await CreditTransaction.create(
           [
             {
@@ -221,7 +431,10 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
               amount: proCredits,
               balanceAfter: updatedWallet.availableCredits,
               idempotencyKey: `upgrade:${payment._id.toString()}`,
-              description: `Pro 30-Day Pass Activated (${proCredits} credits, Manual Renewal)`,
+              isTestMode: isTestTx,
+              description: isTestTx
+                ? `[TEST MODE] Pro 30-Day Pass Activated (${proCredits} credits, No Real Payment)`
+                : `Pro 30-Day Pass Activated (${proCredits} credits, Manual Renewal)`,
               createdAt: now,
             },
           ],
@@ -247,6 +460,31 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
   }
 
   async function verifyClientCheckout({ userId, razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
+    if (env.APP_ENV === 'production') {
+      if (env.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+        if (!isProdTestModeActive(env) || !env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+          throw new AppError(
+            503,
+            'PAYMENTS_UNAVAILABLE',
+            'Production test checkout verification is unavailable or misconfigured.'
+          );
+        }
+        if (!isUserInProdTestAllowlist(userId, env)) {
+          throw new AppError(
+            403,
+            'PROD_TEST_MODE_FORBIDDEN',
+            'Production test-mode checkout is restricted to allowlisted accounts.'
+          );
+        }
+      } else if (env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+        throw new AppError(
+          503,
+          'PAYMENTS_UNAVAILABLE',
+          'Razorpay Test Mode keys cannot verify production checkout.'
+        );
+      }
+    }
+
     if (!env.RAZORPAY_KEY_SECRET) {
       throw new AppError(503, 'PAYMENTS_UNAVAILABLE', 'Razorpay payment verification is disabled.');
     }
@@ -273,6 +511,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         status: subscription.status,
         currentPeriodStart: subscription.currentPeriodStart,
         currentPeriodEnd: subscription.currentPeriodEnd,
+        paymentMode: subscription.paymentMode || null,
         manualRenewalOnly: true,
       },
       credits: {
@@ -302,11 +541,48 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
             razorpayOrderId: orderId,
             razorpayPaymentId: rzpPaymentId,
             webhookVerified: true,
+            expectedAmountPaise: paymentEntity?.amount ?? orderEntity?.amount ?? null,
+            expectedCurrency: paymentEntity?.currency ?? orderEntity?.currency ?? null,
           });
         }
       } else if (eventType === 'payment.failed' && orderId) {
+        const failedFilter = { razorpayOrderId: orderId, creditsGranted: 0 };
+        if (env.APP_ENV === 'production') {
+          if (env.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+            if (!isProdTestModeActive(env)) {
+              throw new AppError(
+                503,
+                'PAYMENTS_UNAVAILABLE',
+                'Production test-mode configuration is invalid or disabled.'
+              );
+            }
+            const stored = await Payment.findOne({ razorpayOrderId: orderId }).lean();
+            if (!stored) {
+              throw new AppError(404, 'PAYMENT_ORDER_NOT_FOUND', 'Payment order not found.');
+            }
+            if (stored.environmentMode !== 'test' || !stored.isProductionTestTransaction) {
+              throw new AppError(
+                403,
+                'PAYMENT_MODE_MISMATCH',
+                'Only stored production test-mode orders may be updated while production test mode is enabled.'
+              );
+            }
+            if (!isUserInProdTestAllowlist(stored.userId, env)) {
+              throw new AppError(
+                403,
+                'PROD_TEST_MODE_FORBIDDEN',
+                'Account is not allowlisted for production test-mode payments.'
+              );
+            }
+            failedFilter.environmentMode = 'test';
+            failedFilter.isProductionTestTransaction = true;
+          } else {
+            failedFilter.environmentMode = 'live';
+            failedFilter.isProductionTestTransaction = false;
+          }
+        }
         await Payment.updateOne(
-          { razorpayOrderId: orderId, creditsGranted: 0 },
+          failedFilter,
           {
             $set: {
               status: 'failed',
@@ -333,7 +609,14 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
       );
       return { processed: true };
     } catch (err) {
+      const nonRetryableCodes = new Set([
+        'PAYMENT_MODE_MISMATCH',
+        'PROD_TEST_MODE_FORBIDDEN',
+        'PAYMENT_AMOUNT_MISMATCH',
+        'ACTIVE_TEST_SUBSCRIPTION',
+      ]);
       const terminalFailure =
+        nonRetryableCodes.has(err?.code) ||
         (eventDoc.attemptCount || 0) >= 10 ||
         (err?.code === 'PAYMENT_ORDER_NOT_FOUND' && (eventDoc.attemptCount || 0) >= 3);
       await WebhookEvent.updateOne(
@@ -361,6 +644,17 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
    * 4. Executes idempotent processing (with recoveryWorker fallback if interrupted).
    */
   async function ingestWebhook({ eventId, rawBodyBuffer, signature }) {
+    if (
+      env.APP_ENV === 'production' &&
+      !env.RAZORPAY_PROD_TEST_MODE_ENABLED &&
+      env.RAZORPAY_KEY_ID.startsWith('rzp_test_')
+    ) {
+      throw new AppError(
+        503,
+        'PAYMENTS_UNAVAILABLE',
+        'Razorpay Test Mode webhooks are disabled when production test mode is inactive.'
+      );
+    }
     if (!env.RAZORPAY_WEBHOOK_SECRET) {
       throw new AppError(503, 'PAYMENTS_UNAVAILABLE', 'Razorpay webhooks are disabled in this environment.');
     }
@@ -389,6 +683,11 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
     const orderId = paymentEntity?.order_id || orderEntity?.id || null;
     const rzpPaymentId = paymentEntity?.id || null;
     const eventType = parsedPayload?.event || 'unknown';
+    const webhookMode = isProdTestModeActive(env)
+      ? 'test'
+      : env.RAZORPAY_KEY_ID.startsWith('rzp_live_')
+        ? 'live'
+        : 'test';
     const httpLeaseOwner = `webhook-http-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
 
     // Persist durable receipt BEFORE processing/acknowledging 200
@@ -403,6 +702,7 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
         rawBodyHash: sha256Hex(rawBodyBuffer),
         payloadSnapshot: parsedPayload,
         signatureVerified: true,
+        environmentMode: webhookMode,
         processingStatus: 'received',
         attemptCount: 1,
       });
@@ -450,11 +750,37 @@ export function createRazorpayService({ env, razorpayClient = null } = {}) {
     return { received: true, deduplicated: false };
   }
 
-  async function getPaymentHistory(userId, { page = 1, limit = 10 } = {}) {
+  async function getPaymentHistory(userId, { page = 1, limit = 10, mode } = {}) {
+    const filter = { userId };
+    if (env.APP_ENV === 'production') {
+      const normalizedUserId = userId.toString().trim().toLowerCase();
+      const inConfiguredAllowlist = Array.isArray(env.razorpayProdTestAllowlistUserIds)
+        ? env.razorpayProdTestAllowlistUserIds.includes(normalizedUserId)
+        : false;
+      if (isProdTestModeActive(env) && isUserInProdTestAllowlist(userId, env)) {
+        if (mode === 'live') {
+          filter.environmentMode = 'live';
+          filter.isProductionTestTransaction = false;
+        } else {
+          filter.environmentMode = 'test';
+          filter.isProductionTestTransaction = true;
+        }
+      } else if (mode === 'test' && inConfiguredAllowlist) {
+        filter.environmentMode = 'test';
+        filter.isProductionTestTransaction = true;
+      } else {
+        // Production live history must NEVER mix in test transactions.
+        filter.environmentMode = 'live';
+        filter.isProductionTestTransaction = false;
+      }
+    } else if (mode === 'test' || mode === 'live') {
+      filter.environmentMode = mode;
+    }
+
     const skip = (page - 1) * limit;
     const [payments, totalItems] = await Promise.all([
-      Payment.find({ userId }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      Payment.countDocuments({ userId }),
+      Payment.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Payment.countDocuments(filter),
     ]);
 
     return {
@@ -488,6 +814,8 @@ function formatPaymentDto(p) {
     currency: p.currency,
     status: p.status,
     environmentMode: p.environmentMode,
+    isProductionTestTransaction: Boolean(p.isProductionTestTransaction),
+    isTestMode: p.environmentMode === 'test',
     razorpayOrderId: p.razorpayOrderId,
     razorpayPaymentId: p.razorpayPaymentId || null,
     receiptNumber: p.receiptNumber,

@@ -17,6 +17,7 @@ export const verifyPaymentBodySchema = z
 export const paymentHistoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
+  mode: z.enum(['all', 'test', 'live']).optional(),
 });
 
 export const creditTransactionsQuerySchema = z.object({

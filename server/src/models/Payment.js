@@ -53,6 +53,11 @@ const paymentSchema = new mongoose.Schema(
       enum: ['test', 'live'],
       default: 'test',
     },
+    isProductionTestTransaction: {
+      type: Boolean,
+      required: true,
+      default: false,
+    },
     razorpayOrderId: {
       type: String,
       required: true,
@@ -107,5 +112,6 @@ paymentSchema.index({ razorpayOrderId: 1 }, { unique: true });
 paymentSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 paymentSchema.index({ receiptNumber: 1 }, { unique: true });
 paymentSchema.index({ userId: 1, createdAt: -1 });
+paymentSchema.index({ userId: 1, environmentMode: 1, createdAt: -1 });
 
 export const Payment = mongoose.model('Payment', paymentSchema);

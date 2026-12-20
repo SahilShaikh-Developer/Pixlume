@@ -11,6 +11,14 @@ export const billingService = {
     return res.data?.data?.subscription;
   },
 
+  async getCurrentBillingState() {
+    const res = await apiClient.get('/subscriptions/current');
+    return {
+      subscription: res.data?.data?.subscription || null,
+      checkout: res.data?.data?.checkout || null,
+    };
+  },
+
   async createProOrder() {
     const res = await apiClient.post('/payments/orders', { planCode: 'pro' });
     return res.data?.data;

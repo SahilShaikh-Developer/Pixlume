@@ -41,6 +41,11 @@ const webhookEventSchema = new mongoose.Schema(
       required: true,
       default: false,
     },
+    environmentMode: {
+      type: String,
+      enum: ['test', 'live', null],
+      default: null,
+    },
     processingStatus: {
       type: String,
       required: true,

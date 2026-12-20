@@ -18,6 +18,12 @@ const envSchema = z.object({
     .optional()
     .default('false')
     .transform((v) => v === 'true'),
+  RAZORPAY_PROD_TEST_MODE_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform((v) => v === 'true'),
+  RAZORPAY_PROD_TEST_ALLOWLIST_USER_IDS: z.string().optional().default(''),
 
   MONGODB_URI: z.string().min(1),
 
@@ -96,7 +102,51 @@ export function validateEnv(rawEnv = process.env) {
     throw new Error('SECURITY_ERROR: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct.');
   }
 
-  if (cfg.APP_ENV === 'production' && cfg.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+  const rawAllowlistIds = cfg.RAZORPAY_PROD_TEST_ALLOWLIST_USER_IDS.split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const objectIdRegex = /^[a-fA-F0-9]{24}$/;
+  if (rawAllowlistIds.some((id) => !objectIdRegex.test(id))) {
+    throw new Error(
+      'ENV_VALIDATION_FAILED: RAZORPAY_PROD_TEST_ALLOWLIST_USER_IDS must contain only comma-separated 24-character MongoDB ObjectIds.'
+    );
+  }
+  const razorpayProdTestAllowlistUserIds = Object.freeze(
+    [...new Set(rawAllowlistIds.map((id) => id.toLowerCase()))]
+  );
+
+  if (cfg.RAZORPAY_PROD_TEST_MODE_ENABLED) {
+    if (cfg.APP_ENV !== 'production') {
+      throw new Error(
+        'ENV_VALIDATION_FAILED: RAZORPAY_PROD_TEST_MODE_ENABLED can only be true when APP_ENV=production.'
+      );
+    }
+    if (cfg.COMMERCIAL_PRICING_APPROVED) {
+      throw new Error(
+        'SECURITY_ERROR: RAZORPAY_PROD_TEST_MODE_ENABLED must be false when COMMERCIAL_PRICING_APPROVED=true.'
+      );
+    }
+    if (cfg.PRO_CHECKOUT_ENABLED) {
+      throw new Error(
+        'SECURITY_ERROR: PRO_CHECKOUT_ENABLED must remain false when RAZORPAY_PROD_TEST_MODE_ENABLED=true.'
+      );
+    }
+    if (!cfg.RAZORPAY_KEY_ID || !cfg.RAZORPAY_KEY_SECRET || !cfg.RAZORPAY_WEBHOOK_SECRET) {
+      throw new Error(
+        'ENV_VALIDATION_FAILED: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET are required when RAZORPAY_PROD_TEST_MODE_ENABLED=true.'
+      );
+    }
+    if (!cfg.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
+      throw new Error(
+        'SECURITY_ERROR: RAZORPAY_KEY_ID must start with rzp_test_ when RAZORPAY_PROD_TEST_MODE_ENABLED=true.'
+      );
+    }
+    if (razorpayProdTestAllowlistUserIds.length === 0) {
+      throw new Error(
+        'SECURITY_ERROR: RAZORPAY_PROD_TEST_ALLOWLIST_USER_IDS must specify at least one valid MongoDB user ID when RAZORPAY_PROD_TEST_MODE_ENABLED=true.'
+      );
+    }
+  } else if (cfg.APP_ENV === 'production' && cfg.RAZORPAY_KEY_ID.startsWith('rzp_test_')) {
     throw new Error(
       'SECURITY_ERROR: Razorpay Test Mode keys (rzp_test_*) are prohibited when APP_ENV=production.'
     );
@@ -128,6 +178,7 @@ export function validateEnv(rawEnv = process.env) {
   return Object.freeze({
     ...cfg,
     frontendOrigins,
+    razorpayProdTestAllowlistUserIds,
     isProduction: cfg.APP_ENV === 'production' || cfg.NODE_ENV === 'production',
     maxUploadSizeBytes: Math.round(cfg.MAX_UPLOAD_SIZE_MB * 1024 * 1024),
     maxUploadPixels: Math.round(cfg.MAX_UPLOAD_MEGAPIXELS * 1_000_000),
