@@ -75,6 +75,11 @@ const creditTransactionSchema = new mongoose.Schema(
       required: true,
       maxlength: 255,
     },
+    isTestMode: {
+      type: Boolean,
+      required: true,
+      default: false,
+    },
     createdAt: {
       type: Date,
       required: true,

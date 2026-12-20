@@ -48,20 +48,38 @@ export function loadRazorpayCheckoutScript() {
   return scriptLoadPromise;
 }
 
-export async function openRazorpayTestCheckout(order, { onSuccess, onFailure, onDismiss } = {}) {
+export async function openRazorpayTestCheckout(
+  order,
+  { onSuccess, onFailure, onDismiss, allowProductionTestMode = false } = {}
+) {
   if (!order?.razorpayKeyId || !order?.orderId) {
     const err = new Error('Incomplete Razorpay order response.');
     err.code = 'INVALID_ORDER';
     throw err;
   }
 
-  if (envConfig.isProd && String(order.razorpayKeyId).startsWith('rzp_test_')) {
-    const err = new Error('Razorpay Test Mode keys are forbidden in production.');
-    err.code = 'SECURITY_ERROR';
-    throw err;
-  }
+  const keyId = String(order.razorpayKeyId);
+  const isTestKey = keyId.startsWith('rzp_test_');
+  const isAuthorizedProdTestOrder =
+    Boolean(allowProductionTestMode) &&
+    order.isProductionTestMode === true &&
+    order.environmentMode === 'test';
 
-  if (!envConfig.isProd && !String(order.razorpayKeyId).startsWith('rzp_test_')) {
+  if (envConfig.isProd) {
+    if (isAuthorizedProdTestOrder) {
+      if (!isTestKey) {
+        const err = new Error(
+          'Only Razorpay Test Mode keys (rzp_test_*) are allowed in production test mode.'
+        );
+        err.code = 'RAZORPAY_TEST_MODE_ONLY';
+        throw err;
+      }
+    } else if (isTestKey) {
+      const err = new Error('Razorpay Test Mode keys are forbidden in production.');
+      err.code = 'SECURITY_ERROR';
+      throw err;
+    }
+  } else if (!isTestKey) {
     const err = new Error('Only Razorpay Test Mode keys (rzp_test_*) are allowed before live production approval.');
     err.code = 'RAZORPAY_TEST_MODE_ONLY';
     throw err;
@@ -73,7 +91,9 @@ export async function openRazorpayTestCheckout(order, { onSuccess, onFailure, on
     amount: order.amountPaise,
     currency: order.currency || 'INR',
     name: envConfig.appName || 'Pixlume',
-    description: 'Pro Plan · 30-Day Pass (Manual Renewal)',
+    description: isAuthorizedProdTestOrder
+      ? 'Pro Plan · 30-Day Pass (TEST MODE - NO REAL PAYMENT)'
+      : 'Pro Plan · 30-Day Pass (Manual Renewal)',
     order_id: order.orderId,
     prefill: order.prefill || {},
     theme: {

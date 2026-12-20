@@ -32,6 +32,11 @@ const subscriptionSchema = new mongoose.Schema(
       ref: 'Payment',
       default: null,
     },
+    paymentMode: {
+      type: String,
+      enum: ['test', 'live', null],
+      default: null,
+    },
   },
   { timestamps: true }
 );

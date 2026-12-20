@@ -23,6 +23,7 @@ export function BillingPage() {
     error: null,
     plans: [],
     checkoutEnabled: false,
+    checkout: null,
     subscription: null,
     credits: null,
     payments: [],
@@ -37,19 +38,23 @@ export function BillingPage() {
   const loadBilling = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: null }));
     try {
-      const [plansData, subscription, credits, paymentRes, txRes] = await Promise.all([
+      const [plansData, billingState, credits, paymentRes, txRes] = await Promise.all([
         billingService.getPlans(),
-        billingService.getCurrentSubscription(),
+        billingService.getCurrentBillingState(),
         billingService.getCreditBalance(),
         billingService.getPaymentHistory({ limit: 10 }),
         billingService.getCreditTransactions({ limit: 20 }),
       ]);
+
+      const subscription = billingState.subscription;
+      const checkout = billingState.checkout;
 
       setState({
         loading: false,
         error: null,
         plans: plansData.plans || [],
         checkoutEnabled: Boolean(plansData.checkoutEnabled),
+        checkout,
         subscription,
         credits,
         payments: paymentRes.payments || [],
@@ -94,6 +99,9 @@ export function BillingPage() {
       }
 
       await openRazorpayTestCheckout(order, {
+        allowProductionTestMode: Boolean(
+          state.checkout?.enabled && state.checkout?.isProductionTestMode
+        ),
         onSuccess: async (rzpResponse) => {
           setVerifying(true);
           try {
@@ -144,6 +152,8 @@ export function BillingPage() {
   };
 
   const isPro = state.subscription?.planCode === 'pro' && state.subscription?.status === 'active';
+  const isProdTestCheckout = Boolean(state.checkout?.enabled && state.checkout?.isProductionTestMode);
+  const checkoutEnabled = state.checkout ? Boolean(state.checkout.enabled) : state.checkoutEnabled;
   const avail = state.credits?.availableCredits ?? 0;
   const allowance = state.credits?.monthlyAllowance ?? 5;
   const pct = allowance > 0 ? Math.min(100, Math.round((avail / allowance) * 100)) : 0;
@@ -171,15 +181,37 @@ export function BillingPage() {
         </div>
       ) : (
         <div className="mx-auto w-full max-w-[1200px] space-y-gutter-lg">
+          {isProdTestCheckout && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-xl border-2 border-primary bg-surface-container p-gutter-md text-body-sm"
+            >
+              <MaterialIcon name="science" className="mt-0.5 text-primary" size="text-[20px]" />
+              <div className="space-y-1">
+                <p className="font-mono text-label-md font-bold tracking-wide text-primary">
+                  TEST MODE - NO REAL PAYMENT
+                </p>
+                <p className="text-on-surface-variant">
+                  Temporary Razorpay Test Mode is enabled strictly for this allowlisted production
+                  account. No real money is charged, commercial pricing remains unapproved, and test
+                  transactions are stored separately from future live payment records.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Current Usage Summary */}
           <Card className="p-gutter-lg">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-title-lg text-on-surface">
                     {isPro ? 'Pro Plan · Active' : 'Free Plan · Active'}
                   </h2>
                   <Badge tone={isPro ? 'primary' : 'neutral'}>{isPro ? 'PRO' : 'FREE'}</Badge>
+                  {isPro && state.subscription?.paymentMode === 'test' && (
+                    <Badge tone="neutral">TEST PASS</Badge>
+                  )}
                 </div>
                 <p className="text-body-sm text-on-surface-variant">
                   {isPro
@@ -229,11 +261,18 @@ export function BillingPage() {
 
                     <div>
                       <p className="font-mono text-headline-md text-on-surface tabular-nums">
-                        {planIsPro ? plan.priceLabel || formatCurrencyPaise(plan.pricePaise, plan.currency) : '₹0 / month'}
+                        {planIsPro
+                          ? isProdTestCheckout
+                            ? state.checkout.proPriceLabel ||
+                              formatCurrencyPaise(state.checkout.proPricePaise, state.checkout.currency)
+                            : plan.priceLabel || formatCurrencyPaise(plan.pricePaise, plan.currency)
+                          : '₹0 / month'}
                       </p>
                       <p className="text-body-sm text-on-surface-variant">
                         {planIsPro
-                          ? 'One-time 30-day pass · Commercial pricing pending approval'
+                          ? isProdTestCheckout
+                            ? 'TEST MODE - NO REAL PAYMENT · One-time 30-day test pass'
+                            : 'One-time 30-day pass · Commercial pricing pending approval'
                           : 'Free starter tier'}
                       </p>
                     </div>
@@ -267,11 +306,15 @@ export function BillingPage() {
                         variant="primary"
                         className="w-full"
                         loading={creatingOrder}
-                        disabled={!state.checkoutEnabled || creatingOrder}
+                        disabled={!checkoutEnabled || creatingOrder}
                         onClick={handleStartUpgrade}
                       >
                         <MaterialIcon name="bolt" />
-                        {state.checkoutEnabled ? 'Upgrade to Pro (30 Days)' : 'Pro Checkout Pending'}
+                        {checkoutEnabled
+                          ? isProdTestCheckout
+                            ? 'Start Test Upgrade (30 Days)'
+                            : 'Upgrade to Pro (30 Days)'
+                          : 'Pro Checkout Pending'}
                       </Button>
                     )}
                   </div>
@@ -282,9 +325,11 @@ export function BillingPage() {
 
           {/* Payment History Table */}
           <Card className="p-gutter-lg">
-            <div className="mb-gutter-md flex items-center justify-between">
+            <div className="mb-gutter-md flex items-center justify-between gap-2">
               <h2 className="text-title-lg text-on-surface">Payment History</h2>
-              <span className="font-mono text-mono-sm text-on-surface-variant">Razorpay Orders</span>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                {isProdTestCheckout ? 'TEST MODE - NO REAL PAYMENT' : 'Razorpay Orders'}
+              </span>
             </div>
 
             {state.payments.length === 0 ? (
@@ -293,11 +338,12 @@ export function BillingPage() {
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-body-sm">
+                <table className="w-full min-w-[640px] text-left text-body-sm">
                   <thead>
                     <tr className="border-b border-outline-variant text-label-md text-on-surface-variant">
                       <th scope="col" className="py-2.5 pr-4">Date</th>
                       <th scope="col" className="py-2.5 pr-4">Plan</th>
+                      <th scope="col" className="py-2.5 pr-4">Mode</th>
                       <th scope="col" className="py-2.5 pr-4">Amount</th>
                       <th scope="col" className="py-2.5 pr-4">Status</th>
                       <th scope="col" className="py-2.5">Receipt / Ref</th>
@@ -308,6 +354,15 @@ export function BillingPage() {
                       <tr key={p.id} className="border-b border-outline-variant/60">
                         <td className="py-3 pr-4 font-mono tabular-nums">{formatDate(p.createdAt)}</td>
                         <td className="py-3 pr-4 font-medium text-on-surface">Pro 30-Day Pass</td>
+                        <td className="py-3 pr-4">
+                          <Badge tone={p.environmentMode === 'test' ? 'primary' : 'neutral'}>
+                            {p.environmentMode === 'test'
+                              ? 'TEST MODE'
+                              : p.environmentMode === 'live'
+                                ? 'LIVE'
+                                : 'UNKNOWN'}
+                          </Badge>
+                        </td>
                         <td className="py-3 pr-4 font-mono tabular-nums">
                           {formatCurrencyPaise(p.amountPaise, p.currency)}
                         </td>
